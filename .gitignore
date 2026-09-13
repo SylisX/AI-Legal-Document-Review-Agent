@@ -1,0 +1,182 @@
+# ============================================================
+# AI LEGAL DOCUMENT REVIEW AGENT
+# Git Ignore Configuration
+# ============================================================
+
+# -------------------------
+# Python
+# -------------------------
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+
+# -------------------------
+# Virtual Environments
+# -------------------------
+.venv/
+venv/
+env/
+ENV/
+.conda/
+conda-env/
+
+# -------------------------
+# Environment Variables / Secrets
+# -------------------------
+.env
+.env.*
+!.env.example
+
+# API keys / credentials
+*.pem
+*.key
+credentials.json
+service-account*.json
+
+# -------------------------
+# Jupyter
+# -------------------------
+.ipynb_checkpoints/
+
+# -------------------------
+# IDE / Editor
+# -------------------------
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# -------------------------
+# Operating System Files
+# -------------------------
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# -------------------------
+# Logs
+# -------------------------
+*.log
+logs/*
+!logs/.gitkeep
+
+# -------------------------
+# Temporary Files
+# -------------------------
+tmp/
+temp/
+*.tmp
+*.temp
+
+# -------------------------
+# Local Databases
+# -------------------------
+*.db
+*.sqlite
+*.sqlite3
+
+# -------------------------
+# Generated Outputs
+# -------------------------
+outputs/*
+!outputs/.gitkeep
+
+# -------------------------
+# Data
+# -------------------------
+data/raw/*
+data/processed/*
+data/benchmark/*
+!data/raw/.gitkeep
+!data/processed/.gitkeep
+!data/benchmark/.gitkeep
+
+# -------------------------
+# Machine Learning Models
+# -------------------------
+models/*
+!models/.gitkeep
+
+*.pt
+*.pth
+*.bin
+*.onnx
+*.safetensors
+*.ckpt
+*.h5
+*.pkl
+*.joblib
+
+# -------------------------
+# Vector Indexes
+# -------------------------
+indexes/*
+!indexes/.gitkeep
+
+*.faiss
+*.index
+
+# -------------------------
+# Embeddings
+# -------------------------
+*.npy
+*.npz
+
+# -------------------------
+# Large Archives
+# -------------------------
+*.zip
+*.tar
+*.tar.gz
+*.7z
+
+# -------------------------
+# Build / Distribution
+# -------------------------
+build/
+dist/
+*.egg-info/
+
+# -------------------------
+# Testing / Coverage
+# -------------------------
+.pytest_cache/
+.coverage
+.coverage.*
+htmlcov/
+coverage.xml
+
+# -------------------------
+# Development Tool Caches
+# -------------------------
+.ruff_cache/
+.mypy_cache/
+
+# -------------------------
+# Experiment Tracking
+# -------------------------
+experiments/
+wandb/
+mlruns/
+
+# -------------------------
+# Private / Confidential Legal Documents
+# -------------------------
+*.contract
+*.agreement
+*.nda
+*.msa
+*.lease
+
+# Common document formats
+*.pdf
+*.doc
+*.docx
+
+# -------------------------
+# Private / Confidential Files
+# -------------------------
+private/
+confidential/
+secrets/
