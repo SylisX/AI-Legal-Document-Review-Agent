@@ -180,3 +180,19 @@ mlruns/
 private/
 confidential/
 secrets/
+
+# -------------------------
+# Python / Tooling
+# -------------------------
+*.egg
+pip-wheel-metadata/
+.pyre/
+.pytype/
+.pyright/
+
+# -------------------------
+# OS / Editor Backups
+# -------------------------
+*.bak
+*.backup
+*.orig
