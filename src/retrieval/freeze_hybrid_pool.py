@@ -1,19 +1,3 @@
-"""
-Phase 6 Task 4 - Freeze Hybrid Candidate Generation Pool
-
-Freezes the validated Phase 6 Task 2 hybrid candidate pool so that
-subsequent reranker experiments use an immutable, reproducible candidate set.
-
-This script DOES NOT regenerate BM25, dense, or RRF retrieval results.
-It only validates and freezes the already-generated Task 2 artifact.
-
-Run:
-    python -m src.retrieval.freeze_hybrid_pool --self-test
-
-Then:
-    python -m src.retrieval.freeze_hybrid_pool
-"""
-
 from __future__ import annotations
 
 import argparse

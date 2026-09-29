@@ -4,38 +4,6 @@ from dataclasses import dataclass
 from typing import Any
 
 
-# ======================================================================
-# PHASE 6 - TASK 1
-# RECIPROCAL RANK FUSION
-# ======================================================================
-#
-# Purpose:
-#     Combine independently ranked BM25 and dense retrieval results
-#     into one hybrid ranking using Reciprocal Rank Fusion (RRF).
-#
-# Phase 6 Task 1 scope:
-#     - Standalone RRF implementation
-#     - Configurable RRF constant
-#     - Configurable retrieval-method weights
-#     - Stable chunk-ID based fusion
-#     - Deterministic tie-breaking
-#     - Input validation
-#     - Standalone validation/demo
-#
-# NOT included yet:
-#     - Full BM25 benchmark evaluation
-#     - Full dense benchmark evaluation
-#     - Hybrid benchmark evaluation
-#     - Parameter tuning
-#
-# Those belong to later Phase 6 tasks.
-# ======================================================================
-
-
-# ======================================================================
-# CONFIGURATION
-# ======================================================================
-
 DEFAULT_RRF_K = 60.0
 
 DEFAULT_BM25_WEIGHT = 1.0

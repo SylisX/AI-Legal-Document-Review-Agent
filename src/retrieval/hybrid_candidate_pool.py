@@ -12,46 +12,6 @@ import numpy as np
 from rank_bm25 import BM25Okapi
 from sentence_transformers import SentenceTransformer
 
-
-# ======================================================================
-# PHASE 6 - TASK 2
-# HYBRID CANDIDATE POOL
-# ======================================================================
-#
-# Purpose:
-#   Generate:
-#
-#       BM25 top-50
-#           +
-#       Dense top-50
-#           ↓
-#       RRF fusion
-#           ↓
-#       Hybrid top-50
-#
-# IMPORTANT:
-#   BM25 and dense retrieval MUST use the same 2,663 chunk-aligned
-#   retrieval corpus.
-#
-#   The common identity is the deterministic chunk_id.
-#
-#   Phase 6 dense artifacts:
-#
-#       dense_benchmark_embeddings_bge_base_en_v1_5.npz
-#       dense_benchmark_faiss_bge_base_en_v1_5.index
-#       dense_benchmark_index_manifest.json
-#
-#   The dense FAISS vector position is mapped to a chunk_id through
-#   dense_benchmark_index_manifest.json.
-#
-#   No Phase 5 77-paragraph corpus is used here.
-#
-# Task 2 does NOT perform benchmark evaluation.
-# Task 3 will evaluate BM25 vs Dense vs Hybrid.
-#
-# ======================================================================
-
-
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 
 
