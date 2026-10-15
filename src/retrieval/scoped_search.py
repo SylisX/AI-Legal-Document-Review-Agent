@@ -111,19 +111,79 @@ class ScopedHybridRetriever:
         embeddings_path: str | Path = DEFAULT_EMBEDDINGS,
         model_name: str = DEFAULT_MODEL,
         model: Any | None = None,
+        chunks: list[dict[str, Any]] | None = None,
+        embeddings: np.ndarray | None = None,
     ) -> None:
-        self.corpus = _load_chunks(Path(corpus_path))
+        # Preserve the existing frozen-file path when no in-memory data
+        # is provided. The paired optional arguments support uploaded PDFs.
+        if (chunks is None) != (embeddings is None):
+            raise ValueError(
+                "Provide both in-memory chunks and embeddings, or neither."
+            )
 
-        with np.load(embeddings_path, allow_pickle=False) as data:
-            if not {"embeddings", "chunk_ids"}.issubset(data.files):
-                raise ValueError(
-                    "Embedding NPZ must contain embeddings and chunk_ids"
+        if chunks is None:
+            self.corpus = _load_chunks(Path(corpus_path))
+
+            with np.load(embeddings_path, allow_pickle=False) as data:
+                if not {"embeddings", "chunk_ids"}.issubset(data.files):
+                    raise ValueError(
+                        "Embedding NPZ must contain embeddings and chunk_ids"
+                    )
+
+                self.embeddings = np.asarray(
+                    data["embeddings"],
+                    dtype=np.float32,
                 )
+                self.embedding_ids = [
+                    str(value) for value in data["chunk_ids"].tolist()
+                ]
+        else:
+            if not isinstance(chunks, list) or not chunks:
+                raise ValueError(
+                    "In-memory chunks must be a non-empty list."
+                )
+
+            self.corpus = []
+            seen_ids: set[str] = set()
+
+            for index, item in enumerate(chunks):
+                if not isinstance(item, dict):
+                    raise ValueError(
+                        f"In-memory chunk {index} must be an object."
+                    )
+
+                chunk_id = item.get("chunk_id")
+                document_id = item.get("document_id")
+                text = item.get("text")
+
+                if not all(
+                    isinstance(value, str) and value.strip()
+                    for value in (chunk_id, document_id, text)
+                ):
+                    raise ValueError(
+                        f"In-memory chunk {index} needs non-empty "
+                        "chunk_id, document_id, and text."
+                    )
+
+                if chunk_id in seen_ids:
+                    raise ValueError(
+                        f"Duplicate in-memory chunk_id: {chunk_id}"
+                    )
+                seen_ids.add(chunk_id)
+
+                self.corpus.append(
+                    {
+                        **item,
+                        "text": re.sub(r"\s+", " ", text).strip(),
+                    }
+                )
+
             self.embeddings = np.asarray(
-                data["embeddings"], dtype=np.float32
+                embeddings,
+                dtype=np.float32,
             )
             self.embedding_ids = [
-                str(value) for value in data["chunk_ids"].tolist()
+                chunk["chunk_id"] for chunk in self.corpus
             ]
 
         corpus_ids = [chunk["chunk_id"] for chunk in self.corpus]
