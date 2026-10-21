@@ -110,20 +110,37 @@ class GroundednessClassifier:
                 contradictory_evidence_count=0,
             )
 
-        entailment_scores = [
-            self._score(result, "entailment_score")
-            for result in nli_results
-        ]
+        # A single cited passage can now contain several overlapping NLI
+        # windows. Reduce each passage to its strongest signal per class so
+        # passage counts remain meaningful while no relevant window is lost.
+        passage_scores: list[tuple[float, float, float]] = []
+        for result in nli_results:
+            windows = result.get("window_results")
+            comparisons = (
+                windows
+                if isinstance(windows, list) and windows
+                else [result]
+            )
+            passage_scores.append(
+                (
+                    max(
+                        self._score(item, "entailment_score")
+                        for item in comparisons
+                    ),
+                    max(
+                        self._score(item, "contradiction_score")
+                        for item in comparisons
+                    ),
+                    max(
+                        self._score(item, "neutral_score")
+                        for item in comparisons
+                    ),
+                )
+            )
 
-        contradiction_scores = [
-            self._score(result, "contradiction_score")
-            for result in nli_results
-        ]
-
-        neutral_scores = [
-            self._score(result, "neutral_score")
-            for result in nli_results
-        ]
+        entailment_scores = [scores[0] for scores in passage_scores]
+        contradiction_scores = [scores[1] for scores in passage_scores]
+        neutral_scores = [scores[2] for scores in passage_scores]
 
         max_entailment = max(entailment_scores)
         max_contradiction = max(contradiction_scores)

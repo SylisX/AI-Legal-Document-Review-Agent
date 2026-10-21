@@ -1,14 +1,28 @@
-"""Structured output schemas for EGLR Phase 9 Task 3.
-
-Task 3 scope:
-- Define the machine-readable legal review structure.
-- Enforce required review fields with Pydantic.
-- Validate atomic claims and their supporting evidence IDs.
-"""
+"""Structured output schemas for evidence-grounded legal review."""
 
 from __future__ import annotations
 
+from typing import Literal
+
 from pydantic import BaseModel, ConfigDict, Field
+
+
+RiskType = Literal[
+    "Termination",
+    "Payment",
+    "Liability",
+    "Indemnity",
+    "Confidentiality",
+    "Data protection",
+    "Intellectual property",
+    "Assignment",
+    "Renewal",
+    "Representations and warranties",
+    "Insurance",
+    "Dispute resolution",
+    "Governing law",
+    "Other",
+]
 
 
 class AtomicClaim(BaseModel):
@@ -16,36 +30,30 @@ class AtomicClaim(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
-    claim: str = Field(
-        ...,
-        min_length=1,
-        description="A substantive claim supported by supplied evidence.",
-    )
-
-    cited_evidence_ids: list[str] = Field(
-        ...,
-        min_length=1,
-        description="Evidence IDs that directly support the claim.",
-    )
+    claim: str = Field(min_length=1)
+    cited_evidence_ids: list[str] = Field(min_length=1)
 
 
-class LegalReview(BaseModel):
-    """Structured EGLR legal-document review."""
+class ContractRiskFinding(BaseModel):
+    """A party-specific, evidence-linked heuristic review finding."""
 
     model_config = ConfigDict(extra="forbid")
 
-    review_summary: str = Field(
-        ...,
-        min_length=1,
-        description="Concise evidence-grounded summary of the review.",
-    )
+    risk_type: RiskType
+    title: str | None = Field(default=None, min_length=1, max_length=200)
+    risk_score: int = Field(ge=0, le=100)
+    explanation: str = Field(min_length=1)
+    cited_evidence_ids: list[str] = Field(min_length=1, max_length=5)
 
-    atomic_claims: list[AtomicClaim] = Field(
-        ...,
-        description="Individual evidence-grounded claims.",
-    )
 
-    cited_evidence_ids: list[str] = Field(
-        ...,
-        description="All evidence IDs cited across the review.",
-    )
+class LegalReview(BaseModel):
+    """Structured EGLR-HV legal-document review."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    review_summary: str = Field(min_length=1)
+    atomic_claims: list[AtomicClaim]
+    cited_evidence_ids: list[str]
+    # Default preserves compatibility with existing benchmark records that
+    # were created before risk findings were added.
+    risk_findings: list[ContractRiskFinding] = Field(default_factory=list)

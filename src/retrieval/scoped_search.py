@@ -213,6 +213,7 @@ class ScopedHybridRetriever:
         }
         self.model = model or SentenceTransformer(model_name)
         self.model_name = model_name
+        self._bm25_by_document: dict[str, BM25Okapi] = {}
 
     def search(
         self,
@@ -245,8 +246,11 @@ class ScopedHybridRetriever:
                 f"No chunks found for document_id={document_id!r}"
             )
 
-        tokenized = [tokenize(chunk["text"]) for chunk in scoped]
-        bm25 = BM25Okapi(tokenized)
+        bm25 = self._bm25_by_document.get(document_id)
+        if bm25 is None:
+            tokenized = [tokenize(chunk["text"]) for chunk in scoped]
+            bm25 = BM25Okapi(tokenized)
+            self._bm25_by_document[document_id] = bm25
         query_tokens = tokenize(query)
 
         bm25_scores = (

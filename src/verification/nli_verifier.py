@@ -54,6 +54,7 @@ class NLIVerifier:
             )
 
         self.device = torch.device(device)
+        self.max_length = 512
 
         self.tokenizer = AutoTokenizer.from_pretrained(
             model_name
@@ -120,7 +121,7 @@ class NLIVerifier:
             hypothesis.strip(),
             return_tensors="pt",
             truncation=True,
-            max_length=512,
+            max_length=self.max_length,
         )
 
         encoded = {
@@ -162,11 +163,130 @@ class NLIVerifier:
         premise: str,
         hypothesis: str,
     ) -> dict[str, Any]:
-        """Return one machine-readable NLI verification result."""
-        return self.predict(
-            premise=premise,
-            hypothesis=hypothesis,
-        ).as_dict()
+        """Return a machine-readable result for one evidence passage."""
+        return self.verify_passages([premise], hypothesis)
+
+    def verify_passages(
+        self,
+        premises: list[str],
+        hypothesis: str,
+    ) -> dict[str, Any]:
+        """Compare a claim with overlapping windows from cited passages.
+
+        Long legal passages can exceed the model's input limit. Scoring
+        overlapping windows lets the classifier see relevant text that would
+        otherwise be silently truncated. Multiple premises can be supplied
+        when a validated clause and its surrounding passage both matter. The
+        top-level scores come from the window with the strongest entailment
+        or contradiction signal; ``window_results`` retains every individual
+        comparison for groundedness aggregation and inspection.
+        """
+        if not premises:
+            raise ValueError("At least one premise is required.")
+
+        results: list[dict[str, Any]] = []
+        for premise in premises:
+            windows = self._premise_windows(premise, hypothesis)
+            results.extend(
+                self.predict(window, hypothesis).as_dict()
+                for window in windows
+            )
+
+        best = max(
+            results,
+            key=lambda result: max(
+                result["entailment_score"],
+                result["contradiction_score"],
+            ),
+        )
+        return {
+            **best,
+            "window_count": len(results),
+            "window_results": results,
+        }
+
+    def _premise_windows(
+        self,
+        premise: str,
+        hypothesis: str,
+        *,
+        overlap_tokens: int = 64,
+    ) -> list[str]:
+        """Split a long premise into overlapping, source-preserving windows."""
+        if not premise or not premise.strip():
+            raise ValueError("Premise cannot be empty.")
+        if not hypothesis or not hypothesis.strip():
+            raise ValueError("Hypothesis cannot be empty.")
+
+        premise = premise.strip()
+        hypothesis_token_count = len(
+            self.tokenizer.encode(
+                hypothesis.strip(),
+                add_special_tokens=False,
+            )
+        )
+        special_tokens = self.tokenizer.num_special_tokens_to_add(pair=True)
+        premise_budget = (
+            self.max_length - hypothesis_token_count - special_tokens
+        )
+        if premise_budget < 1:
+            # Preserve the old truncation fallback for unusually long claims.
+            return [premise]
+
+        try:
+            encoded = self.tokenizer(
+                premise,
+                add_special_tokens=False,
+                return_offsets_mapping=True,
+                truncation=False,
+            )
+            offsets = encoded["offset_mapping"]
+        except (NotImplementedError, TypeError, ValueError):
+            # Slow tokenizers do not expose character offsets. Decoding token
+            # slices is still preferable to truncating the entire passage.
+            token_ids = self.tokenizer.encode(
+                premise,
+                add_special_tokens=False,
+            )
+            offsets = None
+
+        # Keep premises focused even when they technically fit within the
+        # model limit. Long legal passages often contain several unrelated
+        # insurance requirements; smaller overlapping windows let the model
+        # assess each nearby clause without unrelated text dominating it.
+        window_size = min(premise_budget, 128)
+        if offsets is not None and len(offsets) <= window_size:
+            return [premise]
+
+        overlap_tokens = min(overlap_tokens, 32)
+        step = max(1, window_size - min(overlap_tokens, window_size - 1))
+        windows: list[str] = []
+
+        if offsets is not None:
+            token_count = len(offsets)
+            for start in range(0, token_count, step):
+                end = min(start + window_size, token_count)
+                char_start = offsets[start][0]
+                char_end = offsets[end - 1][1]
+                window = premise[char_start:char_end].strip()
+                if window:
+                    windows.append(window)
+                if end == token_count:
+                    break
+        else:
+            token_count = len(token_ids)
+            for start in range(0, token_count, step):
+                end = min(start + window_size, token_count)
+                window = self.tokenizer.decode(
+                    token_ids[start:end],
+                    skip_special_tokens=True,
+                ).strip()
+                if window:
+                    windows.append(window)
+                if end == token_count:
+                    break
+
+        return windows or [premise]
 
 
 def verify_evidence_claim_pair(
