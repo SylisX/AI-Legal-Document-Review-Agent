@@ -14,6 +14,7 @@ This repository contains the research pipeline, benchmark and evaluation tooling
 - [API routes](#api-routes)
 - [Development history and research artifacts](#development-history-and-research-artifacts)
 - [Evaluation findings and limitations](#evaluation-findings-and-limitations)
+- [External NLI evaluation on ContractNLI](#external-nli-evaluation-on-contractnli)
 - [Output inventory](#output-inventory)
 - [Tests and reproducibility](#tests-and-reproducibility)
 - [Privacy and responsible use](#privacy-and-responsible-use)
@@ -80,7 +81,7 @@ Chat and contract summaries can be exported as Markdown (.md), PDF through the b
 | `src/pipeline/` | Document preparation, end-to-end controller, modes, errors, and model cache |
 | `src/analysis/` | Failure analysis, significance tests, and figures |
 | `tests/` | Focused verification scripts |
-| `scripts/` | Chunk, parser, benchmark-integrity, and ONNX utilities |
+| `scripts/` | Chunk, parser, benchmark-integrity, controlled-ablation reporting, ONNX, and ContractNLI evaluation utilities |
 | `configs/` | Configuration |
 | `data/` | CUAD source data and sample contract |
 | `outputs/` | Derived data, indexes/embeddings, generated answers, metrics, failures, and figures |
@@ -229,7 +230,24 @@ Key generation and baseline evaluation outputs:
 - `outputs/phase14_task5_automated_evaluation.json` and `.csv`
 - `outputs/phase14_task5_checkpoint.jsonl`
 
-Ablations in `src/verification/ablation_*.py` and `ablation_matrix.py` compare retrieval, reranking, and verification. Verification-on attaches labels to frozen answers; it does not change them or establish NLI accuracy.
+Ablations in `src/verification/ablation_*.py` and `ablation_matrix.py` compare retrieval, reranking, and verification. Retrieval and reranking compare evidence-ranking metrics on the same 924 scoped questions. The verification ablation reuses frozen EGLR-HV answers: OFF omits NLI labels and ON attaches them. It does not change the generated answer, test an answer-revision/abstention policy, or establish NLI accuracy.
+
+The saved BM25 RAG and EGLR-HV generation conditions use Gemini `gemini-3.1-flash-lite`, temperature 0, the same 924 questions, the same evidence-constrained prompt/output schema, and up to five evidence passages. Their retrieved/ranked passages differ, so passage text length and total prompt-token counts are not identical. Dense RAG uses the same generator settings, question set, and five-passage maximum. Zero-shot uses a distinct no-evidence prompt and is not prompt-matched to the RAG conditions. In raw Phase 11 results, `vanilla_rag` is the BM25 RAG condition; Phase 14 labels it `bm25_rag`.
+
+Run `python scripts/report_controlled_ablations.py` to validate saved question-set and generation metadata alignment and generate `outputs/controlled_ablation_report.md`. This reads saved files only: it does not call an LLM or rerun evaluation. Its NLI-derived unsupported rate is an automated screening metric, not human-verified correctness.
+
+The saved report confirms 924 matched, unique question IDs across the compared generation conditions. BM25 RAG and EGLR-HV used the same evidence-constrained prompt/output schema, Gemini `gemini-3.1-flash-lite`, temperature 0, and a maximum of five passages; their retrieved/ranked passage content differed. Dense RAG used the same generator settings and five-passage maximum. Zero-shot used a no-evidence prompt and is contextual rather than prompt-matched. The results below reproduce the saved report:
+
+| Condition | Citation precision | Citation recall | Automated unsupported rate | Prompt tokens |
+| --- | ---: | ---: | ---: | ---: |
+| Zero-shot | N/A | N/A | N/A | 102,952 |
+| Dense RAG | 0.2519 | 0.4562 | 0.2333 | 2,614,296 |
+| BM25 RAG | 0.3183 | 0.5281 | 0.1992 | 2,633,341 |
+| EGLR-HV | 0.2766 | 0.5009 | 0.2135 | 2,624,234 |
+
+The retrieval ablation recorded Recall@5 / Recall@10 / gold-span Recall@10 / MRR of 0.5376 / 0.6715 / 0.7268 / 0.4889 for BM25, 0.4423 / 0.6117 / 0.6742 / 0.4151 for Dense, and 0.5107 / 0.6615 / 0.7071 / 0.4850 for Hybrid RRF. Adding the cross-encoder to Hybrid RRF changed those metrics by -0.0001 / +0.0142 / +0.0128 / -0.0183, respectively. Thus it improved the two broader-recall measures while slightly reducing Recall@5 and MRR in this run.
+
+The verification ablation attaches 2,654 labels to the same frozen EGLR-HV claims: 1,568 Supported, 34 Partially Supported, 435 Unsupported, and 617 Unverifiable. Verification ON adds labels; it does not revise the answer. These results do not show that verification improves answer correctness. All unsupported-rate values are automated NLI-derived measures, not human-verified legal-error rates.
 
 Key ablation and statistical outputs:
 
@@ -287,6 +305,41 @@ Recorded operational unsupported-claim rates from automated NLI labels:
 | EGLR-HV | 21.35% |
 
 EGLR-HV is below Dense RAG and above BM25 RAG on this measure; results are mixed. The paired statistical analysis did not establish superiority at adjusted p < 0.01. These are not human-verified legal hallucination rates. There is no independent verifier-error rate or human-rated correctness study in the reviewed artifacts. Explainability features exist, but their effect has not been measured by human reviewers.
+
+### External NLI evaluation on ContractNLI
+
+scripts/evaluate_contractnli_nli.py evaluates the project’s FacebookAI/roberta-large-mnli checkpoint on the official ContractNLI test split. It reports sentence-evidence pair metrics and an exploratory aggregation to contract-hypothesis cases. The script does not call the generation API or alter the application pipeline.
+
+The protocol uses gold evidence spans for entailment/contradiction examples and deterministically samples non-evidence sentence spans as Neutral examples. It is therefore an oracle-evidence window evaluation: it measures the NLI model on legal text, not retrieval, full-document review, or correctness of EGLR-HV-generated answers. The command below runs a class-balanced pilot (up to 100 windows per class). Omit --max-per-class 100 to score every generated test window; the full CPU run can take substantially longer. The sample count, seed, threshold policy, confusion matrix, and limitations are saved in the report.
+
+Download the official ContractNLI archive (CC BY 4.0) and run the evaluation from the repository root:
+
+~~~powershell
+New-Item -ItemType Directory -Force data\benchmark | Out-Null
+Invoke-WebRequest -Uri https://raw.githubusercontent.com/stanfordnlp/contract-nli/gh-pages/resources/contract-nli.zip -OutFile data\benchmark\contract-nli.zip
+.\.venv\Scripts\python.exe scripts\evaluate_contractnli_nli.py --max-per-class 100
+~~~
+
+Pilot result: the 300-window class-balanced sample scored 0.570 accuracy and 0.5609 macro-F1. Class F1 was 0.4681 for Entailment, 0.6322 for Contradiction, and 0.5825 for Neutral. Because the sample deliberately contains 100 windows per class, its accuracy is not an estimate of the natural test-set class distribution. This small pilot is diagnostic only; it does not validate legal correctness or support a claim that abstention/revision improves answers.
+
+### Full saved ContractNLI evaluation
+
+The completed full evidence-window evaluation is recorded in `outputs/contractnli_nli_test_report.json` and the per-window predictions are in `outputs/contractnli_nli_test_predictions.csv`. The run evaluated 12,754 windows: 1,980 Entailment, 424 Contradiction, and 10,350 Neutral. It achieved 0.7613 accuracy and 0.5048 macro-F1. Class results were:
+
+| Class | Support | Precision | Recall | F1 |
+| --- | ---: | ---: | ---: | ---: |
+| Entailment | 1,980 | 0.5408 | 0.3515 | 0.4261 |
+| Contradiction | 424 | 0.1525 | 0.4623 | 0.2294 |
+| Neutral | 10,350 | 0.8659 | 0.8519 | 0.8589 |
+
+An exploratory maximum-window aggregation over 2,091 contract-hypothesis cases scored 0.5696 accuracy and 0.5273 macro-F1. The class distribution is imbalanced toward Neutral, which helps explain why accuracy is higher than macro-F1. Entailment recall and Contradiction precision are limited. This is an oracle-evidence window diagnostic: positive examples use gold evidence, while up to five neutral sentence windows per case are sampled with seed 18. It does not evaluate retrieval, EGLR-HV generated answers, or legal correctness. The results support treating NLI as a screening signal for reviewer attention.
+
+The first run may download the Hugging Face model if it is not cached. Generated files are ignored by Git:
+
+- outputs/contractnli_nli_test_report.json
+- outputs/contractnli_nli_test_predictions.csv
+
+Cite Koreeda and Manning, “ContractNLI: A Dataset for Document-level Natural Language Inference for Contracts,” Findings of EMNLP 2021, [ACL Anthology](https://aclanthology.org/2021.findings-emnlp.164/). The dataset is available from the [official repository](https://github.com/stanfordnlp/contract-nli).
 
 ## Output inventory
 
@@ -360,6 +413,7 @@ The following are representative artifacts under `outputs/`. This is an inventor
 - `phase15_task2_reranking_ablation.csv`
 - `phase15_task3_verification_ablation.csv`
 - `phase15_task4_ablation_matrix.csv`
+- `controlled_ablation_report.md` (generated by the read-only control audit)
 - `phase16_task1_error_classification.csv` and `.json`
 - `phase16_task1_error_taxonomy.json`
 - `phase16_task2_representative_failures.csv` and `.json`
@@ -412,9 +466,10 @@ Focused checks are in `tests/` and `scripts/`. Examples:
 python tests/verify_global_corpus_separation.py
 python tests/verify_claim_focused_evidence.py
 python scripts/check_benchmark_integrity.py
+python scripts/report_controlled_ablations.py
 ~~~
 
-Research scripts may call an external LLM, consume quota, download models, take time, or overwrite outputs. Inspect script arguments and phase logs first; use validation-only modes, request caps, and checkpoints where provided. This README update did not rerun tests or benchmarks.
+Research scripts may call an external LLM, consume quota, download models, take time, or overwrite outputs. Inspect script arguments and phase logs first; use validation-only modes, request caps, and checkpoints where provided. The ContractNLI NLI evaluation above uses the local transformer model and does not require an LLM API key. The ContractNLI pilot was run separately; its recorded scope and output are described above.
 
 ## Privacy and responsible use
 
