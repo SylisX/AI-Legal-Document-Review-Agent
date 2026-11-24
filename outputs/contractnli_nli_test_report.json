@@ -1,0 +1,121 @@
+{
+  "benchmark": "ContractNLI",
+  "split": "official test",
+  "dataset_source": "https://github.com/stanfordnlp/contract-nli",
+  "dataset_license": "CC BY 4.0; cite Koreeda and Manning (2021)",
+  "model": "FacebookAI/roberta-large-mnli",
+  "decision_policy": "ENTAILMENT if entailment >= 0.50 and >= contradiction; CONTRADICTION if contradiction >= 0.50 and > entailment; otherwise NEUTRAL.",
+  "evaluation_protocol": "Evidence-window evaluation: use gold annotated evidence spans for entailment/contradiction cases, and sample up to N other sentence spans per contract-hypothesis case as Neutral. NotMentioned cases use sampled sentence spans only. Positive cases therefore use oracle evidence; this is not retrieval, full-document, or end-to-end EGLR-HV evaluation.",
+  "protocol_counts": {
+    "contract_hypothesis_cases": 2091,
+    "gold_evidence_windows": 2404,
+    "sampled_neutral_windows": 10350,
+    "positive_cases_missing_gold_evidence": 0,
+    "negatives_per_case": 5,
+    "sampling_seed": 18
+  },
+  "evaluation_sample": {
+    "mode": "full evidence-window test split"
+  },
+  "evidence_window_metrics": {
+    "examples": 12754,
+    "accuracy": 0.7612513721185511,
+    "macro_f1": 0.5047691151567469,
+    "class_distribution": {
+      "NEUTRAL": 10350,
+      "ENTAILMENT": 1980,
+      "CONTRADICTION": 424
+    },
+    "per_class": {
+      "ENTAILMENT": {
+        "support": 1980,
+        "precision": 0.5407925407925408,
+        "recall": 0.3515151515151515,
+        "f1": 0.426078971533517
+      },
+      "CONTRADICTION": {
+        "support": 424,
+        "precision": 0.15252918287937745,
+        "recall": 0.46226415094339623,
+        "f1": 0.2293739028671738
+      },
+      "NEUTRAL": {
+        "support": 10350,
+        "precision": 0.8659398939304656,
+        "recall": 0.8518840579710145,
+        "f1": 0.85885447106955
+      }
+    },
+    "confusion_matrix_rows_actual_columns_predicted": {
+      "ENTAILMENT": {
+        "ENTAILMENT": 696,
+        "CONTRADICTION": 132,
+        "NEUTRAL": 1152
+      },
+      "CONTRADICTION": {
+        "ENTAILMENT": 15,
+        "CONTRADICTION": 196,
+        "NEUTRAL": 213
+      },
+      "NEUTRAL": {
+        "ENTAILMENT": 576,
+        "CONTRADICTION": 957,
+        "NEUTRAL": 8817
+      }
+    }
+  },
+  "hypothesis_case_metrics_max_window_aggregation": {
+    "contract_hypothesis_cases": 2091,
+    "examples": 2091,
+    "accuracy": 0.569583931133429,
+    "macro_f1": 0.5273359461233414,
+    "class_distribution": {
+      "NEUTRAL": 903,
+      "ENTAILMENT": 968,
+      "CONTRADICTION": 220
+    },
+    "per_class": {
+      "ENTAILMENT": {
+        "support": 968,
+        "precision": 0.8364485981308412,
+        "recall": 0.5547520661157025,
+        "f1": 0.667080745341615
+      },
+      "CONTRADICTION": {
+        "support": 220,
+        "precision": 0.2138157894736842,
+        "recall": 0.5909090909090909,
+        "f1": 0.3140096618357488
+      },
+      "NEUTRAL": {
+        "support": 903,
+        "precision": 0.6230677764565993,
+        "recall": 0.5802879291251384,
+        "f1": 0.6009174311926605
+      }
+    },
+    "confusion_matrix_rows_actual_columns_predicted": {
+      "ENTAILMENT": {
+        "ENTAILMENT": 537,
+        "CONTRADICTION": 194,
+        "NEUTRAL": 237
+      },
+      "CONTRADICTION": {
+        "ENTAILMENT": 10,
+        "CONTRADICTION": 130,
+        "NEUTRAL": 80
+      },
+      "NEUTRAL": {
+        "ENTAILMENT": 95,
+        "CONTRADICTION": 284,
+        "NEUTRAL": 524
+      }
+    }
+  },
+  "limitations": [
+    "Gold positive evidence is supplied, so retrieval quality is not measured.",
+    "Neutral windows are sampled, not exhaustively evaluated.",
+    "ContractNLI contains NDAs and fixed hypotheses; results do not establish general contract-review accuracy.",
+    "This does not evaluate human correctness of EGLR-HV-generated answers."
+  ]
+}
